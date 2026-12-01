@@ -41,6 +41,7 @@ class Settings:
     taal_login_name: str
     taal_login_password: str
     taal_cache_seconds: int
+    auth_mode: str  # "taal": sign in with TA'AL editor accounts; "local": hub passwords (tests/offline demo)
     cookie_secure: bool
     expiring_days: int
     vat_rate: float
@@ -71,6 +72,7 @@ def get_settings() -> Settings:
         taal_login_name=os.environ.get("TAAL_LOGIN_NAME", ""),
         taal_login_password=os.environ.get("TAAL_LOGIN_PASSWORD", ""),
         taal_cache_seconds=int(os.environ.get("TAAL_CACHE_SECONDS", "45")),
+        auth_mode=os.environ.get("AUTH_MODE", "taal").strip().lower(),
         cookie_secure=_flag("COOKIE_SECURE", env == "production"),
         expiring_days=int(os.environ.get("EXPIRING_DAYS", "30")),
         vat_rate=float(os.environ.get("VAT_RATE", "0.18")),
@@ -91,5 +93,11 @@ def check_production_settings() -> None:
         problems.append("INTEGRATION_API_KEY must not be the default")
     if s.taal_mode == "http" and not (s.taal_api_base_url and (s.taal_api_token or (s.taal_login_name and s.taal_login_password))):
         problems.append("TAAL_MODE=http needs TAAL_API_BASE_URL and either TAAL_API_TOKEN or TAAL_LOGIN_NAME + TAAL_LOGIN_PASSWORD")
+    if s.auth_mode not in ("taal", "local"):
+        problems.append("AUTH_MODE must be 'taal' or 'local'")
+    if s.auth_mode == "taal" and not s.taal_api_base_url:
+        problems.append("AUTH_MODE=taal needs TAAL_API_BASE_URL (sign-in checks passwords against TA'AL)")
+    if s.auth_mode == "taal" and s.taal_mode != "http":
+        problems.append("AUTH_MODE=taal needs TAAL_MODE=http (live TA'AL data, not sample data)")
     if problems:
         raise RuntimeError("Unsafe production settings: " + "; ".join(problems))

@@ -8,7 +8,7 @@ import { useOrgId, useSession } from "../session";
 export default function Users() {
   const { t } = useI18n();
   const orgId = useOrgId();
-  const { user } = useSession();
+  const { user, authMode } = useSession();
   const state = useAsync(() => get<any[]>(`/api/orgs/${orgId}/users`), [orgId]);
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
@@ -31,9 +31,9 @@ export default function Users() {
             </select>
           </Field>
         </div>
-        <p className="muted small">{t("inviteNote")}</p>
+        <p className="muted small">{t(authMode === "taal" ? "inviteNoteTaal" : "inviteNote")}</p>
         <button className="btn" disabled={a.busy || !email.trim() || !name.trim()} onClick={async () => {
-          const r = await a.run(() => post(`/api/orgs/${orgId}/users`, { email, name, role }), t("invitePending"));
+          const r = await a.run(() => post(`/api/orgs/${orgId}/users`, { email, name, role }), t(authMode === "taal" ? "userAdded" : "invitePending"));
           if (r) { setEmail(""); setName(""); void state.reload(); }
         }}>{t("add")}</button>
       </Card>
@@ -48,12 +48,12 @@ export default function Users() {
                 { header: t("name"), cell: (r) => <strong>{r.name}</strong> },
                 { header: t("email"), cell: (r) => r.email },
                 { header: t("role"), cell: (r) => t("role" + r.role.charAt(0).toUpperCase() + r.role.slice(1)) },
-                { header: t("status"), cell: (r) => r.invite_pending ? <span className="pill warn">{t("invitePending")}</span> : <span className={`pill ${r.active ? "ok" : "bad"}`}>{r.active ? t("statusActive") : "—"}</span> },
+                { header: t("status"), cell: (r) => r.invite_pending ? <span className="pill warn">{t(authMode === "taal" ? "notSignedInYet" : "invitePending")}</span> : <span className={`pill ${r.active ? "ok" : "bad"}`}>{r.active ? t("statusActive") : "—"}</span> },
                 {
                   header: t("actions"), className: "actions",
                   cell: (r) => (
                     <div className="row">
-                      {r.invite_pending && <button className="btn small secondary" onClick={async () => { await a.run(() => post(`/api/users/${r.id}/resend-invite`), t("invitePending")); }}>{t("resendInvite")}</button>}
+                      {r.invite_pending && authMode !== "taal" && <button className="btn small secondary" onClick={async () => { await a.run(() => post(`/api/users/${r.id}/resend-invite`), t("invitePending")); }}>{t("resendInvite")}</button>}
                       {r.id !== user?.id && (
                         <button className="btn small secondary" onClick={async () => {
                           if (!confirmChange(t("confirmChange"))) return;

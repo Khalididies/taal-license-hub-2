@@ -10,9 +10,20 @@ from .db import Base, engine
 from .routers import auth, commerce, monitoring, orgs, taal
 
 
+def _add_missing_columns() -> None:
+    """create_all makes new tables but never adds columns to existing ones; patch the few added since v1."""
+    from sqlalchemy import inspect, text
+    cols = {c["name"] for c in inspect(engine).get_columns("users")}
+    if "taal_editor_id" not in cols:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE users ADD COLUMN taal_editor_id VARCHAR(64)"))
+            conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_taal_editor_id ON users (taal_editor_id)"))
+
+
 def create_app() -> FastAPI:
     check_production_settings()  # refuses to start with unsafe production settings
     Base.metadata.create_all(engine)
+    _add_missing_columns()
 
     app = FastAPI(title="TA'AL License Hub", version="1.0.0")
     for module in (auth, orgs, commerce, monitoring, taal):

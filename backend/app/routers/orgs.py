@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..config import get_settings
 from ..db import get_db
 from ..models import Department, License, Organization, SeatAssignment, User, Worker, utcnow
 from ..security import check_org_access, get_current_user, require_org_manager, require_platform_admin
@@ -94,8 +95,9 @@ def create_org(body: OrgBody, user: User = Depends(require_platform_admin), db: 
 def list_users(org_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     require_org_manager(user, org_id)
     rows = db.scalars(select(User).where(User.org_id == org_id).order_by(User.name))
+    taal_auth = get_settings().auth_mode == "taal"  # "pending" = has not signed in with TA'AL yet
     return [{"id": u.id, "email": u.email, "name": u.name, "role": u.role, "active": u.active,
-             "invite_pending": u.password_hash is None} for u in rows]
+             "invite_pending": (u.taal_editor_id is None) if taal_auth else (u.password_hash is None)} for u in rows]
 
 
 @router.post("/orgs/{org_id}/users", status_code=201)
@@ -114,6 +116,8 @@ def add_user(org_id: int, body: UserBody, user: User = Depends(get_current_user)
     db.flush()
     log_admin(db, user, org_id, "add_user", email, f"role={body.role}")
     db.commit()
+    if get_settings().auth_mode == "taal":
+        return {"id": new.id, "email": new.email, "invite_pending": True}  # joins on first TA'AL sign-in with this email
     issue_token(db, new, "invite")  # the invite link is printed in the server log until real email exists
     return {"id": new.id, "email": new.email, "invite_pending": True}
 

@@ -7,12 +7,13 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..db import get_db
-from ..models import LoginAttempt, Organization, PasswordToken, User, utcnow
+from ..models import LoginAttempt, Organization, PasswordToken, TaalAccountLink, User, utcnow
 from ..security import (
     COOKIE_NAME, SESSION_HOURS, create_session_token, get_current_user, hash_password, hash_token,
     new_token, require_org_manager, validate_password_rule, verify_password,
 )
 from ..services import log_admin
+from ..taal import connector
 
 router = APIRouter(prefix="/api", tags=["auth"])
 
@@ -23,7 +24,8 @@ RESET_HOURS = 1
 
 
 class LoginBody(BaseModel):
-    email: str
+    username: str = ""  # TA'AL editor username (AUTH_MODE=taal)
+    email: str = ""     # hub email (AUTH_MODE=local); also accepted as the username
     password: str
 
 
@@ -42,12 +44,10 @@ def user_json(user: User, db: Session) -> dict:
             "org_id": user.org_id, "org_name": org.name if org else None}
 
 
-@router.post("/auth/login")
-def login(body: LoginBody, response: Response, db: Session = Depends(get_db)):
-    email = body.email.strip().lower()
+def _check_lockout(db: Session, key: str) -> None:
     window_start = utcnow() - timedelta(minutes=WINDOW_MINUTES)
     failures = db.scalars(
-        select(LoginAttempt).where(LoginAttempt.email == email, LoginAttempt.succeeded.is_(False),
+        select(LoginAttempt).where(LoginAttempt.email == key, LoginAttempt.succeeded.is_(False),
                                    LoginAttempt.at >= window_start).order_by(LoginAttempt.at)
     ).all()
     if len(failures) >= MAX_FAILED_ATTEMPTS:
@@ -55,12 +55,77 @@ def login(body: LoginBody, response: Response, db: Session = Depends(get_db)):
         minutes = max(1, int((unlock_at - utcnow()).total_seconds() // 60) + 1)
         raise HTTPException(429, f"Too many attempts. Try again in {minutes} minutes.")
 
-    user = db.scalar(select(User).where(User.email == email))
-    ok = bool(user and user.active and verify_password(body.password, user.password_hash))
-    db.add(LoginAttempt(email=email, succeeded=ok))
+
+def _record(db: Session, key: str, ok: bool) -> None:
+    db.add(LoginAttempt(email=key, succeeded=ok))
     db.commit()
-    if not ok:
-        raise HTTPException(401, "Email or password is incorrect.")
+
+
+def _taal_user(db: Session, editor: dict) -> User:
+    """Create or update the hub user for a TA'AL editor. TA'AL is the source of truth for name, email and role:
+    ADMIN editors are TA'AL staff (see every customer); other editors belong to the customer organization that
+    TA'AL staff linked to one of their sites (Accounts -> Linked accounts)."""
+    user = db.scalar(select(User).where(User.taal_editor_id == editor["id"]))
+    if not user and editor["email"]:  # a hub user created earlier with the same email takes over this editor
+        user = db.scalar(select(User).where(User.email == editor["email"], User.taal_editor_id.is_(None)))
+    if user and not user.active:
+        raise HTTPException(403, "This account has been deactivated in the hub. Ask TA'AL staff.")
+
+    if editor["role"] == "ADMIN":
+        role, org_id = "platform_admin", None
+    else:
+        org_ids = sorted(set(db.scalars(select(TaalAccountLink.org_id)
+                                        .where(TaalAccountLink.taal_account_id.in_(editor["site_ids"] or [""])))))
+        if user and user.org_id:  # added to an organization in the hub (Users page), or signed in before
+            keep = user.org_id
+        elif org_ids:
+            keep = org_ids[0]
+        else:
+            raise HTTPException(403, "Your TA'AL account is not linked to a customer in the hub yet. "
+                                     "Ask TA'AL staff to link one of your sites or add you on the Users page.")
+        role, org_id = (user.role if user and user.role in ("org_admin", "job_coach") else "org_admin"), keep
+
+    email = editor["email"] or f"taal-editor-{editor['id']}"
+    if not user:
+        user = User(email=email, name=editor["name"], role=role, org_id=org_id, password_hash=None)
+        db.add(user)
+    elif email != user.email and db.scalar(select(User.id).where(User.email == email, User.id != user.id)):
+        email = user.email  # another hub user already has that email; keep the old one rather than clash
+    user.taal_editor_id, user.name, user.email, user.role, user.org_id = editor["id"], editor["name"], email, role, org_id
+    db.commit()
+    return user
+
+
+@router.get("/auth/config")
+def auth_config():
+    """Public: tells the sign-in page which kind of account to ask for."""
+    return {"mode": get_settings().auth_mode}
+
+
+@router.post("/auth/login")
+def login(body: LoginBody, response: Response, db: Session = Depends(get_db)):
+    if get_settings().auth_mode == "taal":
+        name = (body.username or body.email).strip()
+        key = "taal:" + name.lower()
+        _check_lockout(db, key)
+        try:
+            editor = connector.editor_login(name, body.password) if name and body.password else None
+        except connector.EditorRejected:
+            editor = None
+        except connector.TaalUnavailable as exc:
+            raise HTTPException(503, str(exc))
+        _record(db, key, bool(editor))
+        if not editor:
+            raise HTTPException(401, "TA'AL username or password is incorrect.")
+        user = _taal_user(db, editor)
+    else:
+        email = (body.email or body.username).strip().lower()
+        _check_lockout(db, email)
+        user = db.scalar(select(User).where(User.email == email))
+        ok = bool(user and user.active and verify_password(body.password, user.password_hash))
+        _record(db, email, ok)
+        if not ok:
+            raise HTTPException(401, "Email or password is incorrect.")
 
     token = create_session_token(user)
     response.set_cookie(COOKIE_NAME, token, httponly=True, samesite="lax",
@@ -116,6 +181,8 @@ def reset_password(body: PasswordBody, db: Session = Depends(get_db)):
 
 @router.post("/auth/forgot-password")
 def forgot_password(body: EmailBody, db: Session = Depends(get_db)):
+    if get_settings().auth_mode == "taal":
+        raise HTTPException(400, "Passwords are managed in TA'AL. Reset yours in the TA'AL editor app.")
     user = db.scalar(select(User).where(User.email == body.email.strip().lower(), User.active.is_(True)))
     if user:
         issue_token(db, user, "reset")
@@ -129,6 +196,8 @@ def resend_invite(user_id: int, user: User = Depends(get_current_user), db: Sess
     if not target or target.org_id is None:
         raise HTTPException(404, "Not found.")
     require_org_manager(user, target.org_id)
+    if get_settings().auth_mode == "taal":
+        raise HTTPException(400, "People sign in with their TA'AL editor account; there is no invite to resend.")
     issue_token(db, target, "invite")
     log_admin(db, user, target.org_id, "resend_invite", target.email)
     db.commit()

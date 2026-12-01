@@ -39,6 +39,7 @@ class User(Base):
     name: Mapped[str] = mapped_column(String(200))
     password_hash: Mapped[str | None] = mapped_column(String(300), nullable=True)
     role: Mapped[str] = mapped_column(String(20))  # platform_admin | org_admin | job_coach
+    taal_editor_id: Mapped[str | None] = mapped_column(String(64), nullable=True, unique=True, index=True)  # set for TA'AL sign-in
     active: Mapped[bool] = mapped_column(Boolean, default=True)
 
 

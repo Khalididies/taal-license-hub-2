@@ -135,6 +135,42 @@ def _login() -> str:
     return token
 
 
+class EditorRejected(Exception):
+    """TA'AL said the editor's username or password is wrong."""
+
+
+def editor_login(name: str, password: str) -> dict:
+    """Check a person's TA'AL editor username and password (POST /editor/login).
+
+    Returns only what the hub needs: {id, name, email, role, site_ids}. The person's TA'AL token is discarded:
+    the hub reads data with its own service account, so it never stores or forwards individual tokens."""
+    _check_base_url(get_settings().taal_api_base_url)
+    try:
+        resp = httpx.post(base_url() + "/editor/login", json={"name": name, "password": password},
+                          headers={"Accept": "application/json"}, timeout=TIMEOUT_SECONDS)
+    except httpx.HTTPError:
+        raise TaalUnavailable("TA'AL sign-in is temporarily unavailable. Try again in a minute.")
+    if resp.status_code in (400, 401, 403, 404):
+        raise EditorRejected()
+    if resp.status_code >= 400:
+        raise TaalUnavailable("TA'AL sign-in is temporarily unavailable. Try again in a minute.")
+    try:
+        body = resp.json()
+    except ValueError:
+        body = None
+    user = body.get("user") if isinstance(body, dict) else None
+    if not isinstance(user, dict) or not _rid(user):
+        raise TaalUnavailable("TA'AL sign-in answered in a way the hub does not recognise.")
+    sites = user.get("sites") if isinstance(user.get("sites"), list) else []
+    return {
+        "id": _rid(user),
+        "name": str(_first(user, "name", default="") or name)[:200],
+        "email": str(user.get("email") or "").strip().lower()[:200],
+        "role": str(user.get("role") or "").upper(),
+        "site_ids": sorted({_rid(x) if isinstance(x, dict) else str(x) for x in sites} - {""}),
+    }
+
+
 def _current_token() -> str:
     settings = get_settings()
     if settings.taal_login_name and settings.taal_login_password:

@@ -7,7 +7,8 @@ import { useSession } from "../session";
 
 export default function Login() {
   const { t, lang, setLang } = useI18n();
-  const { signedIn } = useSession();
+  const { signedIn, authMode } = useSession();
+  const taal = authMode === "taal";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [forgot, setForgot] = useState(false);
@@ -19,7 +20,7 @@ export default function Login() {
       await a.run(() => post("/api/auth/forgot-password", { email }), t("linkSent"));
       return;
     }
-    const res = await a.run(() => post("/api/auth/login", { email, password }));
+    const res = await a.run(() => post("/api/auth/login", taal ? { username: email, password } : { email, password }));
     if (res) signedIn(res.user);
   }
 
@@ -35,8 +36,10 @@ export default function Login() {
         <h2>{forgot ? t("forgot") : t("signIn")}</h2>
         {a.error && <Notice tone="bad">{a.error}</Notice>}
         {a.ok && <Notice tone="ok">{a.ok}</Notice>}
-        <Field label={t("email")}>
-          <input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        {taal && !forgot && <p className="muted small">{t("taalSignInHint")}</p>}
+        <Field label={taal ? t("taalUsername") : t("email")}>
+          <input type={taal ? "text" : "email"} autoComplete="username" autoCapitalize="none" spellCheck={false} required
+            value={email} onChange={(e) => setEmail(e.target.value)} />
         </Field>
         {!forgot && (
           <Field label={t("password")}>
@@ -46,11 +49,13 @@ export default function Login() {
         <button className="btn" type="submit" disabled={a.busy} style={{ width: "100%" }}>
           {forgot ? t("sendLink") : t("signIn")}
         </button>
-        <p style={{ marginBottom: 0 }}>
-          <button type="button" className="btn small secondary" onClick={() => { setForgot(!forgot); a.clear(); }}>
-            {forgot ? t("backToSignIn") : t("forgot")}
-          </button>
-        </p>
+        {!taal && (
+          <p style={{ marginBottom: 0 }}>
+            <button type="button" className="btn small secondary" onClick={() => { setForgot(!forgot); a.clear(); }}>
+              {forgot ? t("backToSignIn") : t("forgot")}
+            </button>
+          </p>
+        )}
       </form>
     </div>
   );

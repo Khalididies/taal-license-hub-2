@@ -10,6 +10,7 @@ export const LANGS: { code: Lang; label: string }[] = [
 // English is the source of truth. Hebrew and Arabic fall back to English for any key not translated yet.
 // The Hebrew and Arabic text is a first draft and needs review by native speakers (see docs/translations.md).
 const en: Record<string, string> = {
+  taalUsername: "TA'AL username", taalSignInHint: "Sign in with your TA'AL editor account.", inviteNoteTaal: "They sign in with their TA'AL editor account. Use the email on that account.", notSignedInYet: "Not signed in yet", userAdded: "User added",
   appName: "TA'AL Work",
   signIn: "Sign in", signOut: "Sign out", email: "Email", password: "Password", forgot: "Forgot password?",
   sendLink: "Send reset link", linkSent: "If that email exists, we sent a link.", backToSignIn: "Back to sign in",
@@ -77,6 +78,7 @@ const en: Record<string, string> = {
 };
 
 const he: Record<string, string> = {
+  taalUsername: "שם משתמש ב-TA'AL", taalSignInHint: "התחברו עם חשבון העורך שלכם ב-TA'AL.", inviteNoteTaal: "המשתמש מתחבר עם חשבון העורך שלו ב-TA'AL. יש להזין את האימייל של החשבון הזה.", notSignedInYet: "טרם התחבר", userAdded: "המשתמש נוסף",
   appName: "TA'AL Work", signIn: "התחברות", signOut: "התנתקות", email: "אימייל", password: "סיסמה", forgot: "שכחת סיסמה?",
   sendLink: "שלח קישור לאיפוס", linkSent: "אם האימייל קיים, שלחנו קישור.", backToSignIn: "חזרה להתחברות",
   setPassword: "הגדרת סיסמה", newPassword: "סיסמה חדשה", passwordHint: "לפחות 10 תווים.", save: "שמירה",
@@ -115,6 +117,7 @@ const he: Record<string, string> = {
 };
 
 const ar: Record<string, string> = {
+  taalUsername: "اسم المستخدم في TA'AL", taalSignInHint: "سجّل الدخول بحساب المحرر في TA'AL.", inviteNoteTaal: "يسجّل الدخول بحساب المحرر في TA'AL. استخدم البريد الإلكتروني لذلك الحساب.", notSignedInYet: "لم يسجّل الدخول بعد", userAdded: "تمت إضافة المستخدم",
   appName: "TA'AL Work", signIn: "تسجيل الدخول", signOut: "تسجيل الخروج", email: "البريد الإلكتروني", password: "كلمة المرور",
   forgot: "هل نسيت كلمة المرور؟", sendLink: "إرسال رابط إعادة التعيين", linkSent: "إذا كان البريد موجودًا، فقد أرسلنا رابطًا.",
   backToSignIn: "العودة لتسجيل الدخول", setPassword: "تعيين كلمة المرور", newPassword: "كلمة مرور جديدة", passwordHint: "10 أحرف على الأقل.",

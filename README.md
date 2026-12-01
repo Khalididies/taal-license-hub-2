@@ -43,11 +43,13 @@ cd frontend && npm install && npm run dev   # pages on :5173, forwards /api to :
 ```
 </details>
 
-Demo logins (password `DemoPass2026!`, demo only):
-- `admin@taal.example` – TA'AL platform admin (sees every customer, approves purchase orders)
-- `dana.levi@golan-logistics.example` – customer org admin
-- `yoni.coach@golan-logistics.example` – job coach (view only, can't change licenses)
-- `noa.admin@negev-services.example` – second customer, to check customers can't see each other
+## Signing in
+People sign in with their **TA'AL editor username and password**. The hub checks them live against TA'AL (`POST /editor/login`) and never stores the password or TA'AL's token.
+- TA'AL editors with role `ADMIN` become hub platform admins: they see every customer and approve purchase orders.
+- Other editors join the customer organization that TA'AL staff linked to one of their TA'AL sites (Accounts → Linked accounts), or that an org admin added their email to (Users). Anyone else is refused with a clear message.
+- Passwords are reset in TA'AL, not in the hub.
+
+Offline demo only (no `backend/.env`; `AUTH_MODE=local`, sample data): `admin@taal.example`, `dana.levi@golan-logistics.example`, `yoni.coach@golan-logistics.example`, `noa.admin@negev-services.example`, password `DemoPass2026!`.
 
 ## Tests
 ```bash

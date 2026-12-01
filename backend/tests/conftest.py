@@ -5,6 +5,7 @@ os.environ["DATABASE_URL"] = "sqlite://"
 os.environ["APP_ENV"] = "development"
 os.environ["TAAL_MODE"] = "sample"
 os.environ["ALLOW_DEV_HEADER"] = "false"
+os.environ["AUTH_MODE"] = "local"  # most tests use the seeded hub accounts; TA'AL sign-in tests switch it
 os.environ["ENV_FILE"] = ""  # never read a developer's backend/.env (it may hold live TA'AL credentials)
 
 import pytest

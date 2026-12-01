@@ -16,6 +16,8 @@ type Ctx = {
   signOut: () => Promise<void>;
   canManage: boolean;
   isStaff: boolean;
+  /** "taal": people sign in with TA'AL editor accounts; "local": hub passwords. */
+  authMode: "taal" | "local";
 };
 
 const SessionContext = createContext<Ctx>(null as unknown as Ctx);
@@ -26,6 +28,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [orgs, setOrgs] = useState<Org[]>([]);
   const [orgId, setOrgIdState] = useState<number | null>(null);
   const [search, setSearch] = useState("");
+  const [authMode, setAuthMode] = useState<"taal" | "local">("taal");
 
   const loadOrgs = useCallback(async (u: User) => {
     const list = await get<Org[]>("/api/orgs");
@@ -39,6 +42,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // A page refresh keeps you signed in: the HttpOnly cookie is checked with /auth/me.
   useEffect(() => {
     (async () => {
+      try {
+        const cfg = await get<{ mode: "taal" | "local" }>("/api/auth/config");
+        setAuthMode(cfg.mode);
+      } catch { /* keep the default */ }
       try {
         const u = await get<User>("/api/auth/me");
         setUser(u);
@@ -64,6 +71,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     },
     canManage: user?.role === "platform_admin" || user?.role === "org_admin",
     isStaff: user?.role === "platform_admin",
+    authMode,
   };
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

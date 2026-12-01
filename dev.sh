@@ -31,7 +31,14 @@ elif [ ! -f license_hub.db ]; then
   say "Loading demo data"
   .venv/bin/python -m app.seed
 fi
-[ -f .env ] || say "No backend/.env: using built-in sample TA'AL data (copy backend/.env.example to use the live API)"
+if [ -f .env ]; then
+  SIGNIN="sign in with your TA'AL editor username and password"
+else
+  # No TA'AL connection configured: offline demo with sample data and the seeded hub accounts.
+  export TAAL_MODE=sample AUTH_MODE=local
+  say "No backend/.env: OFFLINE DEMO with sample data. Copy backend/.env.example to backend/.env for live TA'AL."
+  SIGNIN="offline demo sign-in: admin@taal.example / DemoPass2026!"
+fi
 
 # --- frontend setup ---
 cd "$ROOT/frontend"
@@ -54,5 +61,5 @@ BACKEND=$!
 (cd "$ROOT/frontend" && exec npm run dev -- --strictPort) &
 FRONTEND=$!
 
-say "Open http://localhost:5173   (sign in: admin@taal.example / DemoPass2026!)   Ctrl+C to stop"
+say "Open http://localhost:5173   ($SIGNIN)   Ctrl+C to stop"
 while kill -0 $BACKEND 2>/dev/null && kill -0 $FRONTEND 2>/dev/null; do sleep 1; done  # macOS bash 3.2 has no 'wait -n'
