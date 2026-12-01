@@ -6,6 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 TA'AL License Hub: a mobile-first SaaS license manager for TA'AL's customers (buy/renew seats, assign them to workers, utilization, invoices, alerts). FastAPI backend plus a React/Vite frontend. English, Hebrew and Arabic (RTL). Anything AI-related is out of scope by decision. `docs/limitations.md` lists what is unbuilt and the open questions with the client.
 
 ## Commands
+`./dev.sh` (repo root) is the one-step local run: it creates the venv, installs packages, seeds `backend/license_hub.db` on first run (`--reset` reseeds), and runs uvicorn on :8000 plus Vite on :5173 together. Ctrl+C stops both.
+
 Backend (Python 3.12, run from `backend/`):
 ```bash
 python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt

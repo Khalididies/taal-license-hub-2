@@ -22,22 +22,26 @@ Languages: English, Hebrew, Arabic (right-to-left). Hebrew and Arabic are first 
 
 Out of scope by decision: anything AI-related.
 
-## Run it locally (about 5 minutes)
-Needs Python 3.12 and Node 20.
+## Run it locally
+Needs Python 3.12+ and Node 20+. From the repo root:
 
 ```bash
-# 1. backend
-cd backend
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-python -m app.seed                 # loads made-up demo data
-uvicorn app.main:app --reload      # http://localhost:8000
-
-# 2. frontend (new terminal)
-cd frontend
-npm install
-npm run dev                        # http://localhost:5173  (proxies /api to :8000)
+./dev.sh            # sets everything up on first run, then starts both servers
 ```
+
+Open http://localhost:5173. Ctrl+C stops everything. `./dev.sh --reset` wipes the local database and reloads the demo data.
+
+It uses built-in sample TA'AL data unless `backend/.env` exists. To use TA'AL's live API, copy `backend/.env.example` to `backend/.env` and fill in the editor login (see `docs/taal-connector.md`).
+
+<details><summary>What dev.sh does (to run the pieces by hand)</summary>
+
+```bash
+cd backend && python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt && python -m app.seed
+uvicorn app.main:app --reload      # API on :8000
+cd frontend && npm install && npm run dev   # pages on :5173, forwards /api to :8000
+```
+</details>
 
 Demo logins (password `DemoPass2026!`, demo only):
 - `admin@taal.example` – TA'AL platform admin (sees every customer, approves purchase orders)
