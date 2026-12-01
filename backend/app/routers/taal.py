@@ -19,15 +19,19 @@ class LinkBody(BaseModel):
 
 
 def _allowed_ids(user: User, db: Session) -> set[str] | None:
-    """None means every account (platform admins). Otherwise the ids linked to the user's organization."""
+    """None means every site (platform admins). Otherwise the sites TA'AL itself assigns this editor (refreshed at
+    each sign-in), plus any linked to the user's organization in the hub."""
     if user.role == "platform_admin":
         return None
-    rows = db.scalars(select(TaalAccountLink.taal_account_id).where(TaalAccountLink.org_id == user.org_id))
-    return set(rows)
+    own = set(user.taal_site_ids or [])
+    if user.org_id is None:
+        return own
+    return own | set(db.scalars(select(TaalAccountLink.taal_account_id).where(TaalAccountLink.org_id == user.org_id)))
 
 
 def _summary(a: dict) -> dict:
-    return {k: a[k] for k in ("id", "name", "status", "plan", "region", "seats_total", "seats_active", "last_active_at")}
+    out = {k: a[k] for k in ("id", "name", "status", "plan", "region", "seats_total", "seats_active", "last_active_at")}
+    return out | {"tasks_completed_7d": a.get("metrics", {}).get("tasks_completed_7d", 0)}
 
 
 def _unavailable(exc: connector.TaalUnavailable):
@@ -37,7 +41,7 @@ def _unavailable(exc: connector.TaalUnavailable):
 @router.get("/taal/status")
 def taal_status(user: User = Depends(get_current_user)):
     s = get_settings()
-    return {"mode": s.taal_mode, "configured": s.taal_mode == "sample" or bool(s.taal_api_base_url and (s.taal_api_token or (s.taal_login_name and s.taal_login_password))),
+    return {"mode": "live", "configured": bool(s.taal_api_base_url and (s.taal_api_token or (s.taal_login_name and s.taal_login_password))),
             "read_only": True}
 
 

@@ -1,4 +1,4 @@
-"""Demo data. Everything here is made up. Run: python -m app.seed [--reset]
+"""TEST FIXTURE ONLY. Made-up hub records for the automated tests; the app never loads this.
 
 The three contracts follow the client's brief (Jerusalem Logistics, Azrieli Retail, Sderot Pilot),
 250 seats in total with 218 assigned. Demo logins use the password in DEMO_PASSWORD, so this
@@ -10,14 +10,14 @@ from datetime import date, timedelta
 
 from sqlalchemy import select
 
-from .config import get_settings
-from .db import Base, SessionLocal, engine
-from .models import (
+from app.config import get_settings
+from app.db import Base, SessionLocal, engine
+from app.models import (
     ActivityEvent, AdaEvent, Department, Invoice, License, Organization, PaymentMethod, PurchaseOrder,
     SeatAssignment, SosContact, TaalAccountLink, User, Worker, utcnow,
 )
-from .security import hash_password
-from .services import default_alert_rules, log_admin, run_daily_checks
+from app.security import hash_password
+from app.services import default_alert_rules, log_admin, run_daily_checks
 
 DEMO_PASSWORD = "DemoPass2026!"
 FIRST = ["Noa", "Yael", "Omer", "Dana", "Eli", "Maya", "Tal", "Amir", "Lior", "Shira", "Yonatan", "Rina", "Avi",
@@ -157,23 +157,3 @@ def seed(db) -> None:
     log_admin(db, admin, golan.id, "seed", "demo data")
     db.commit()
     run_daily_checks(db)
-
-
-def main() -> None:
-    if get_settings().is_production:
-        sys.exit("Refusing to load demo data in production.")
-    if "--reset" in sys.argv:
-        Base.metadata.drop_all(engine)
-    Base.metadata.create_all(engine)
-    with SessionLocal() as db:
-        if db.scalar(select(Organization.id)):
-            sys.exit("Database already has data. Use --reset to start over.")
-        seed(db)
-    print("Demo data loaded.")
-    print("Platform admin: admin@taal.example")
-    print("Org admin:      dana.levi@golan-logistics.example")
-    print(f"Password for all demo users: {DEMO_PASSWORD}")
-
-
-if __name__ == "__main__":
-    main()

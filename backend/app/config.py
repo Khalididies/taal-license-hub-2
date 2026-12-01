@@ -35,13 +35,12 @@ class Settings:
     jwt_secret: str
     allow_dev_header: bool
     integration_api_key: str
-    taal_mode: str  # "sample" or "http"
     taal_api_base_url: str
     taal_api_token: str
     taal_login_name: str
     taal_login_password: str
     taal_cache_seconds: int
-    auth_mode: str  # "taal": sign in with TA'AL editor accounts; "local": hub passwords (tests/offline demo)
+    auth_mode: str  # "taal": sign in with TA'AL editor accounts; "local": hub passwords (automated tests only)
     cookie_secure: bool
     expiring_days: int
     vat_rate: float
@@ -66,7 +65,6 @@ def get_settings() -> Settings:
         jwt_secret=os.environ.get("JWT_SECRET", DEFAULT_JWT_SECRET),
         allow_dev_header=_flag("ALLOW_DEV_HEADER", False),
         integration_api_key=os.environ.get("INTEGRATION_API_KEY", DEFAULT_INTEGRATION_KEY),
-        taal_mode=os.environ.get("TAAL_MODE", "sample"),
         taal_api_base_url=os.environ.get("TAAL_API_BASE_URL", ""),
         taal_api_token=os.environ.get("TAAL_API_TOKEN", ""),
         taal_login_name=os.environ.get("TAAL_LOGIN_NAME", ""),
@@ -91,13 +89,9 @@ def check_production_settings() -> None:
         problems.append("JWT_SECRET must be a long random value (32+ characters)")
     if s.integration_api_key == DEFAULT_INTEGRATION_KEY:
         problems.append("INTEGRATION_API_KEY must not be the default")
-    if s.taal_mode == "http" and not (s.taal_api_base_url and (s.taal_api_token or (s.taal_login_name and s.taal_login_password))):
-        problems.append("TAAL_MODE=http needs TAAL_API_BASE_URL and either TAAL_API_TOKEN or TAAL_LOGIN_NAME + TAAL_LOGIN_PASSWORD")
-    if s.auth_mode not in ("taal", "local"):
-        problems.append("AUTH_MODE must be 'taal' or 'local'")
-    if s.auth_mode == "taal" and not s.taal_api_base_url:
-        problems.append("AUTH_MODE=taal needs TAAL_API_BASE_URL (sign-in checks passwords against TA'AL)")
-    if s.auth_mode == "taal" and s.taal_mode != "http":
-        problems.append("AUTH_MODE=taal needs TAAL_MODE=http (live TA'AL data, not sample data)")
+    if not (s.taal_api_base_url and (s.taal_api_token or (s.taal_login_name and s.taal_login_password))):
+        problems.append("TA'AL is not configured: set TAAL_API_BASE_URL and TAAL_LOGIN_NAME + TAAL_LOGIN_PASSWORD")
+    if s.auth_mode != "taal":
+        problems.append("AUTH_MODE must be 'taal' (sign in with TA'AL editor accounts); 'local' is for automated tests only")
     if problems:
         raise RuntimeError("Unsafe production settings: " + "; ".join(problems))

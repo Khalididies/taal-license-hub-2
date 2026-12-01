@@ -11,9 +11,6 @@ from . import connector
 
 def main() -> int:
     s = get_settings()
-    if s.taal_mode != "http":
-        print(f"TAAL_MODE is '{s.taal_mode}'. Set TAAL_MODE=http in backend/.env to use the live API.")
-        return 1
     auth = "editor login" if (s.taal_login_name and s.taal_login_password) else ("token" if s.taal_api_token else "none")
     print(f"API root: {connector.base_url() or '(not set)'}   auth: {auth}")
     try:

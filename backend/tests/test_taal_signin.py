@@ -72,9 +72,13 @@ def test_signing_in_again_reuses_the_same_user(taal_auth, db):
     assert len(db.scalars(select(User).where(User.taal_editor_id == "ed-golan")).all()) == 1
 
 
-def test_editor_without_a_linked_site_is_refused_clearly(taal_auth):
-    _, r = _login("loner", "pw-loner")
-    assert r.status_code == 403 and "not linked" in r.json()["detail"]
+def test_editor_without_a_hub_org_sees_only_their_own_taal_sites(taal_auth):
+    c, r = _login("loner", "pw-loner")  # TA'AL assigns them site-nobody; no hub organization
+    assert r.status_code == 200, r.text
+    assert r.json()["user"]["org_id"] is None
+    assert c.get("/api/orgs").json() == []
+    c2, _ = _login("golan", "pw-golan")
+    assert "site-nobody" not in {a["id"] for a in c2.get("/api/taal/accounts").json()["accounts"]}
 
 
 def test_editor_added_on_users_page_by_email_gets_that_org_and_role(dana, taal_auth):  # dana signs in first (local)
@@ -133,12 +137,15 @@ def test_auth_config_is_public(anon, monkeypatch):
     assert anon.get("/api/auth/config").json() == {"mode": "taal"}
 
 
-def test_production_requires_live_taal_for_taal_sign_in(monkeypatch):
+def test_production_refuses_local_sign_in_and_missing_taal(monkeypatch):
     from app.config import check_production_settings
     monkeypatch.setenv("APP_ENV", "production")
     monkeypatch.setenv("JWT_SECRET", "x" * 40)
     monkeypatch.setenv("INTEGRATION_API_KEY", "real-key")
+    monkeypatch.setenv("AUTH_MODE", "local")
+    with pytest.raises(RuntimeError, match="AUTH_MODE"):
+        check_production_settings()
     monkeypatch.setenv("AUTH_MODE", "taal")
-    monkeypatch.setenv("TAAL_MODE", "sample")
-    with pytest.raises(RuntimeError, match="TAAL_MODE=http"):
+    monkeypatch.setenv("TAAL_API_BASE_URL", "")
+    with pytest.raises(RuntimeError, match="not configured"):
         check_production_settings()

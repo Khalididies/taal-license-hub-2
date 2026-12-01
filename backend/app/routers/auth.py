@@ -63,8 +63,8 @@ def _record(db: Session, key: str, ok: bool) -> None:
 
 def _taal_user(db: Session, editor: dict) -> User:
     """Create or update the hub user for a TA'AL editor. TA'AL is the source of truth for name, email and role:
-    ADMIN editors are TA'AL staff (see every customer); other editors belong to the customer organization that
-    TA'AL staff linked to one of their sites (Accounts -> Linked accounts)."""
+    ADMIN editors are TA'AL staff (see every site); other editors see the sites TA'AL assigns them (stored in
+    taal_site_ids, refreshed on every sign-in), plus a hub organization if one was set up for them."""
     user = db.scalar(select(User).where(User.taal_editor_id == editor["id"]))
     if not user and editor["email"]:  # a hub user created earlier with the same email takes over this editor
         user = db.scalar(select(User).where(User.email == editor["email"], User.taal_editor_id.is_(None)))
@@ -78,11 +78,8 @@ def _taal_user(db: Session, editor: dict) -> User:
                                         .where(TaalAccountLink.taal_account_id.in_(editor["site_ids"] or [""])))))
         if user and user.org_id:  # added to an organization in the hub (Users page), or signed in before
             keep = user.org_id
-        elif org_ids:
-            keep = org_ids[0]
         else:
-            raise HTTPException(403, "Your TA'AL account is not linked to a customer in the hub yet. "
-                                     "Ask TA'AL staff to link one of your sites or add you on the Users page.")
+            keep = org_ids[0] if org_ids else None  # no hub organization: they still see their own TA'AL sites
         role, org_id = (user.role if user and user.role in ("org_admin", "job_coach") else "org_admin"), keep
 
     email = editor["email"] or f"taal-editor-{editor['id']}"
@@ -92,6 +89,7 @@ def _taal_user(db: Session, editor: dict) -> User:
     elif email != user.email and db.scalar(select(User.id).where(User.email == email, User.id != user.id)):
         email = user.email  # another hub user already has that email; keep the old one rather than clash
     user.taal_editor_id, user.name, user.email, user.role, user.org_id = editor["id"], editor["name"], email, role, org_id
+    user.taal_site_ids = editor["site_ids"]
     db.commit()
     return user
 

@@ -18,6 +18,9 @@ def _add_missing_columns() -> None:
         with engine.begin() as conn:
             conn.execute(text("ALTER TABLE users ADD COLUMN taal_editor_id VARCHAR(64)"))
             conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_taal_editor_id ON users (taal_editor_id)"))
+    if "taal_site_ids" not in cols:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE users ADD COLUMN taal_site_ids JSON"))
 
 
 def create_app() -> FastAPI:

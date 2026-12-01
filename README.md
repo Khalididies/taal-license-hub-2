@@ -1,22 +1,16 @@
 # TA'AL License Hub
 
-A mobile-first dashboard and SaaS license manager for TA'AL's customers. Customers buy and renew seats, assign them to workers, watch utilization, download invoices and see TA'AL account data, all from a phone.
+A mobile-first hub for TA'AL. **Everything it shows comes live from TA'AL's API; there is no demo or sample data.**
 
-Built by a TAMID team for TA'AL (client contact: Ilana Mushkin). **This is a first version built on sample data.** Read `docs/limitations.md` before showing it to anyone as finished.
+Built by a TAMID team for TA'AL (client contact: Ilana Mushkin). Read `docs/limitations.md` for what is not built yet.
 
 ## What is in it
-| Screen | Where | What it does |
+| Screen | Where | Data (all live from TA'AL) |
 |---|---|---|
-| 1 Portfolio | `/` | Seats, utilization, expiry, quick actions |
-| 2 Purchase | `/purchase` | Tier, term discount, VAT, quote, pay by invoice or purchase order |
-| 3 Renewal | `/renewal` | Renewal quote, signature, seat count changes |
-| 4 Utilization | `/utilization` | Idle seat detector, reclaim seats, 24-hour activity |
-| 5 Billing | `/billing` | Payment method labels, contact, tax ID, invoices (PDF), purchase orders |
-| 6 Seats | `/seats` | Department tree, assign / revoke / reassign / transfer, CSV roster import |
-| 7 Audit | `/audit` | Assistance event trail, PDF export, service level (no claims we can't back) |
-| 8 Alerts | `/alerts` | Alert rules, SOS contacts, notifications, admin activity log |
-| Accounts | `/accounts` | TA'AL account list and detail (read-only) |
-| Users | `/users` | Invite, resend invite, deactivate |
+| Overview | `/` | Totals across your sites: sites, workers, active workers (14 days), tasks (7 days), most active sites |
+| Sites | `/accounts` | Each TA'AL site: workers, active workers, tasks this week, average task time, recent activity |
+
+**License screens are switched off.** The code for portfolio, purchase, renewal, utilization, billing, seats, audit, alerts and users (`frontend/src/pages/`, hub API under `/api/orgs/...`) is still in the repo but not shown: TA'AL's API (staging, v0.0.60) has no licenses, seats, customers or billing, and the hub will not show made-up records. They come back once TA'AL provides that data.
 
 Languages: English, Hebrew, Arabic (right-to-left). Hebrew and Arabic are first drafts and **need a native speaker's review** (`docs/translations.md`).
 
@@ -29,15 +23,15 @@ Needs Python 3.12+ and Node 20+. From the repo root:
 ./dev.sh            # sets everything up on first run, then starts both servers
 ```
 
-Open http://localhost:5173. Ctrl+C stops everything. `./dev.sh --reset` wipes the local database and reloads the demo data.
+First copy `backend/.env.example` to `backend/.env` and fill in `TAAL_LOGIN_NAME` and `TAAL_LOGIN_PASSWORD` (a TA'AL editor account). `./dev.sh` refuses to start without a working TA'AL connection.
 
-It uses built-in sample TA'AL data unless `backend/.env` exists. To use TA'AL's live API, copy `backend/.env.example` to `backend/.env` and fill in the editor login (see `docs/taal-connector.md`).
+Open http://localhost:5173 and sign in with your TA'AL editor account. Ctrl+C stops everything.
 
 <details><summary>What dev.sh does (to run the pieces by hand)</summary>
 
 ```bash
 cd backend && python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt && python -m app.seed
+pip install -r requirements.txt
 uvicorn app.main:app --reload      # API on :8000
 cd frontend && npm install && npm run dev   # pages on :5173, forwards /api to :8000
 ```
@@ -45,11 +39,9 @@ cd frontend && npm install && npm run dev   # pages on :5173, forwards /api to :
 
 ## Signing in
 People sign in with their **TA'AL editor username and password**. The hub checks them live against TA'AL (`POST /editor/login`) and never stores the password or TA'AL's token.
-- TA'AL editors with role `ADMIN` become hub platform admins: they see every customer and approve purchase orders.
-- Other editors join the customer organization that TA'AL staff linked to one of their TA'AL sites (Accounts → Linked accounts), or that an org admin added their email to (Users). Anyone else is refused with a clear message.
+- TA'AL editors with role `ADMIN` become hub platform admins: they see every site.
+- Other editors see the sites TA'AL assigns them (refreshed at every sign-in).
 - Passwords are reset in TA'AL, not in the hub.
-
-Offline demo only (no `backend/.env`; `AUTH_MODE=local`, sample data): `admin@taal.example`, `dana.levi@golan-logistics.example`, `yoni.coach@golan-logistics.example`, `noa.admin@negev-services.example`, password `DemoPass2026!`.
 
 ## Tests
 ```bash

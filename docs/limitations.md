@@ -1,6 +1,7 @@
 # Limitations, assumptions and open questions
 
 ## Not built / not real yet
+- **License management screens are switched off.** TA'AL's API has no licenses, seats, customers, invoices or billing, and the hub shows only live TA'AL data, so portfolio, purchase, renewal, utilization, billing, seats, audit, alerts and users are not routed. Ask Khalid where license records live.
 - Real email, SMS, WhatsApp. Alerts and SOS are recorded in the app only; invite links print to the server log.
 - Payments. Only a label and last 4 digits are stored. "Pay by invoice" and purchase orders work; cards and ACH are not charged.
 - Automatic renewal. The `auto_renew` setting is saved but nothing renews on its own.

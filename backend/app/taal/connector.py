@@ -9,20 +9,18 @@ Real API (taal-backend-crud v0.0.60, from its Swagger file): it has sites, stude
 tasks and task-performance, but no accounts or licenses. In "http" mode a TA'AL *site* is shown as an account:
 its workers are the site's students, and activity comes from task-performance. Only counts and times are kept.
 Names, emails, phones, passwords and cognitive profiles are never read into a response.
-In "sample" mode `normalize` cleans the made-up accounts in sample_data.json.
+Live data only: there is no sample or demo mode.
 """
 import base64
 import json
 import time
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 from urllib.parse import urlparse
 
 import httpx
 
 from ..config import get_settings
 
-SAMPLE_FILE = Path(__file__).with_name("sample_data.json")
 _cache: dict[str, tuple[float, object]] = {}
 
 
@@ -40,34 +38,6 @@ def _first(raw: dict, *names, default=None):
         if raw.get(name) is not None:
             return raw[name]
     return default
-
-
-def _int(value, default=0) -> int:
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return default
-
-
-def normalize(raw: dict) -> dict:
-    """Keep only the fields the dashboard uses."""
-    metrics = raw.get("metrics") if isinstance(raw.get("metrics"), dict) else {}
-    activity = raw.get("recent_activity") if isinstance(raw.get("recent_activity"), list) else []
-    return {
-        "id": str(_first(raw, "id", "account_id", "accountId", default="")),
-        "name": str(_first(raw, "name", "account_name", "accountName", "title", default="Unnamed account")),
-        "status": str(_first(raw, "status", "state", default="unknown")),
-        "plan": _first(raw, "plan", "tier"),
-        "region": _first(raw, "region", "location", "city"),
-        "seats_total": _int(_first(raw, "seats_total", "seats", "total_seats")),
-        "seats_active": _int(_first(raw, "seats_active", "active_seats", "active_users")),
-        "last_active_at": _first(raw, "last_active_at", "lastActiveAt", "last_activity"),
-        "metrics": {str(k): v for k, v in metrics.items() if isinstance(v, (int, float))},
-        "recent_activity": [
-            {"at": str(e.get("at", "")), "event": str(e.get("event", ""))[:200]}
-            for e in activity[:10] if isinstance(e, dict)
-        ],
-    }
 
 
 def base_url() -> str:
@@ -302,29 +272,21 @@ def _cached(key: str, loader):
     return value, False
 
 
-def _sample_accounts() -> list[dict]:
-    return json.loads(SAMPLE_FILE.read_text(encoding="utf-8"))["accounts"]
-
-
 def _meta(cached: bool) -> dict:
-    mode = get_settings().taal_mode
-    return {"source": "sample" if mode == "sample" else "taal_api", "cached": cached,
+    return {"source": "taal_api", "cached": cached,
             "fetched_at": datetime.now(timezone.utc).isoformat()}
 
 
 def list_accounts() -> tuple[list[dict], dict]:
     """All accounts the token can see. The caller filters them to what each user may view."""
-    settings = get_settings()
 
     def load():
-        if settings.taal_mode == "sample":
-            return [normalize(a) for a in _sample_accounts() if isinstance(a, dict)]
         sites = _rows(_http_get("/sites"))
         students = _rows(_http_get("/students"))
         performance = _rows(_http_get("/task-performance?dateFilter=lastWeek"))
         return build_accounts(sites, students, performance)  # students' personal fields are dropped here
 
-    accounts, cached = _cached(f"list:{settings.taal_mode}", load)
+    accounts, cached = _cached("list", load)
     return accounts, _meta(cached)
 
 

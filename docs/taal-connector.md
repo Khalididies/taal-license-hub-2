@@ -3,9 +3,8 @@
 The phone never talks to TA'AL directly. The backend does, so the token stays secret and responses can be cached.
 TA'AL's own API description is saved in `contracts/taal-backend-openapi.json` (taal-backend-crud v0.0.60, from the staging Swagger page).
 
-## Modes (`TAAL_MODE`)
-- `sample` (default): 6 made-up accounts from `backend/app/taal/sample_data.json`. The UI labels this clearly.
-- `http`: calls TA'AL's real API. Needs `TAAL_API_BASE_URL` (https; staging is `https://staging-gfa2eybwcweaerds.westus2-01.azurewebsites.net/api`) and **either**
+## Configuration
+Live data only; there is no sample mode. Needs `TAAL_API_BASE_URL` (https; staging is `https://staging-gfa2eybwcweaerds.westus2-01.azurewebsites.net/api`) and **either**
   - `TAAL_LOGIN_NAME` + `TAAL_LOGIN_PASSWORD` (recommended): the hub signs in with `POST /editor/login`, keeps the token in memory, and signs in again before it expires or if TA'AL answers 401; or
   - `TAAL_API_TOKEN`: a ready-made token. Khalid confirmed these tokens come from the editor login and **expire** (date unknown), so this is only for quick tests.
 
@@ -27,7 +26,7 @@ Sites, students (the workers), coaches, editors, routes, stations, tasks, packs,
 - Calls: `GET /sites`, `GET /students`, `GET /task-performance?dateFilter=lastWeek`.
 - Per site we show: number of workers (students on the site), how many were active in the last 14 days (sign-in or a completed task), tasks completed this week, average task time, last activity, and up to 10 recent "a worker completed a task" lines.
 - We keep counts and times only. Worker names, emails, phones, passwords, pictures, descriptions and anything else are dropped immediately. **We deliberately do not read cognitive profiles, task requirements, evaluation events or AI endpoints**: they describe individual people's abilities and are not needed for license management.
-- A customer sees only the sites TA'AL staff linked to their organization (Accounts → Linked accounts). Platform admins see all.
+- Each person signs in with their own TA'AL editor account. `ADMIN` editors see every site; other editors see the sites TA'AL assigns them (`user.sites` from the login response).
 - 45 second shared cache; errors shown to users are generic (a rejected token says it "may have expired"). The token and URL never appear.
 
 ## What Khalid confirmed (Nov 29)

@@ -181,8 +181,8 @@ def test_accounts_need_sign_in(anon):
     assert anon.get("/api/taal/accounts").status_code == 401
 
 
-def test_sample_responses_are_labeled(dana):
-    assert dana.get("/api/taal/accounts").json()["source"] == "sample"
+def test_responses_are_labeled_live(dana):
+    assert dana.get("/api/taal/accounts").json()["source"] == "taal_api"
 
 
 def test_only_staff_can_link_accounts(dana, admin):
@@ -192,15 +192,7 @@ def test_only_staff_can_link_accounts(dana, admin):
     assert "acc-2003" in {a["id"] for a in dana.get("/api/taal/accounts").json()["accounts"]}
 
 
-def test_normalize_drops_unknown_fields_and_accepts_other_names():
-    out = connector.normalize({"account_id": 7, "accountName": "Acme", "secret_note": "private", "active_seats": "12",
-                               "metrics": {"x": 1, "bad": "text"}})
-    assert out["id"] == "7" and out["name"] == "Acme" and out["seats_active"] == 12
-    assert "secret_note" not in out and out["metrics"] == {"x": 1}
-
-
 def _http_mode(monkeypatch, handler):
-    monkeypatch.setenv("TAAL_MODE", "http")
     monkeypatch.setenv("TAAL_API_BASE_URL", "https://taal.example/api")
     monkeypatch.setenv("TAAL_API_TOKEN", "SUPER-SECRET-TOKEN-123")
     connector.clear_cache()
@@ -292,7 +284,6 @@ def test_cache_avoids_repeat_calls_and_never_mixes_users(dana, noa, monkeypatch)
 
 
 def test_plain_http_to_a_remote_host_is_refused(dana, monkeypatch):
-    monkeypatch.setenv("TAAL_MODE", "http")
     monkeypatch.setenv("TAAL_API_BASE_URL", "http://taal.example/api")
     monkeypatch.setenv("TAAL_API_TOKEN", "t")
     connector.clear_cache()
@@ -300,7 +291,6 @@ def test_plain_http_to_a_remote_host_is_refused(dana, monkeypatch):
 
 
 def test_missing_configuration_gives_a_safe_error(dana, monkeypatch):
-    monkeypatch.setenv("TAAL_MODE", "http")
     monkeypatch.setenv("TAAL_API_BASE_URL", "")
     monkeypatch.setenv("TAAL_API_TOKEN", "")
     connector.clear_cache()
@@ -310,7 +300,7 @@ def test_missing_configuration_gives_a_safe_error(dana, monkeypatch):
 
 def test_status_reports_read_only(dana):
     s = dana.get("/api/taal/status").json()
-    assert s["read_only"] is True and s["mode"] == "sample"
+    assert s["read_only"] is True and s["mode"] == "live"
 
 
 def test_token_is_not_exposed_in_any_settings_response(dana):
@@ -325,7 +315,6 @@ def _jwt(exp_in_seconds):
 
 def _login_mode(monkeypatch, tokens, get_status=None):
     """Hub signs in itself. tokens: the tokens the fake login hands out, one per login."""
-    monkeypatch.setenv("TAAL_MODE", "http")
     monkeypatch.setenv("TAAL_API_BASE_URL", "https://taal.example/api")
     monkeypatch.setenv("TAAL_API_TOKEN", "")
     monkeypatch.setenv("TAAL_LOGIN_NAME", "hub-service")

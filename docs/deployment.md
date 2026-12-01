@@ -2,11 +2,10 @@
 
 ## Docker (recommended)
 ```bash
-cp .env.example .env     # fill in POSTGRES_PASSWORD, JWT_SECRET, INTEGRATION_API_KEY
+cp .env.example .env     # fill in POSTGRES_PASSWORD, JWT_SECRET, INTEGRATION_API_KEY and the TA'AL settings
 docker compose up --build -d
-docker compose exec backend python -m app.create_admin you@example.com "Your Name"
 ```
-Open http://localhost:8080. The last command prints a one-time set-password link in the backend log (`docker compose logs backend`); open it and choose a password.
+Open http://localhost:8080 and sign in with a TA'AL editor account. TA'AL `ADMIN` editors are the hub's admins; there are no separate hub passwords.
 
 Put it behind HTTPS (a load balancer or reverse proxy). Cookies are `Secure` in production, so sign-in will not work over plain http.
 
@@ -16,7 +15,7 @@ Put it behind HTTPS (a load balancer or reverse proxy). Cookies are `Secure` in 
 - If a password was shared in a chat or email (the staging password was), ask Khalid to rotate it.
 
 ## What production refuses
-With `APP_ENV=production` the app will not start if: the dev header login is on, `JWT_SECRET` is the default or under 32 characters, the integration key is the default, or `TAAL_MODE=http` has no URL or token. The demo seed refuses to run.
+With `APP_ENV=production` the app will not start if: the dev header login is on, `JWT_SECRET` is the default or under 32 characters, the integration key is the default, TA'AL's URL and service login are missing, or `AUTH_MODE` is not `taal`. There is no demo data to load.
 
 ## Database
 SQLite is used in development and tests. The compose file uses Postgres 16 with a named volume. Tables are created on start (`create_all`). **There are no Alembic migrations yet and the test suite has not been run against Postgres**; do both before real customer data goes in.
@@ -25,4 +24,4 @@ SQLite is used in development and tests. The compose file uses Postgres 16 with 
 Run `npm run build` in `frontend`, then start the backend with `FRONTEND_DIST=/path/to/frontend/dist`; it serves the site and the API from one port.
 
 ## Not wired up
-Real email, SMS and WhatsApp (invite and reset links print to the server log), payment processing, uptime monitoring.
+Real email, SMS and WhatsApp, payment processing, uptime monitoring.

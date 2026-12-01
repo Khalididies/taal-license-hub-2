@@ -10,6 +10,7 @@ export const LANGS: { code: Lang; label: string }[] = [
 // English is the source of truth. Hebrew and Arabic fall back to English for any key not translated yet.
 // The Hebrew and Arabic text is a first draft and needs review by native speakers (see docs/translations.md).
 const en: Record<string, string> = {
+  navOverview: "Overview", navSites: "Sites", sitesIntro: "Your TA'AL sites, live from TA'AL.", workersActive: "{a} of {t} workers active", totalSites: "Sites", totalWorkers: "Workers", activeWorkers14d: "Active workers (14 days)", mostActiveSites: "Most active sites this week", tasksCount: "{n} tasks", noRecentActivity: "No activity in the last week.", activeDefinition: "Active = signed in or completed a task in the last 14 days. Tasks = completed in the last 7 days.",
   taalUsername: "TA'AL username", taalSignInHint: "Sign in with your TA'AL editor account.", inviteNoteTaal: "They sign in with their TA'AL editor account. Use the email on that account.", notSignedInYet: "Not signed in yet", userAdded: "User added",
   appName: "TA'AL Work",
   signIn: "Sign in", signOut: "Sign out", email: "Email", password: "Password", forgot: "Forgot password?",
@@ -78,6 +79,7 @@ const en: Record<string, string> = {
 };
 
 const he: Record<string, string> = {
+  navOverview: "סקירה", navSites: "אתרים", sitesIntro: "אתרי TA'AL שלכם, בזמן אמת מ-TA'AL.", workersActive: "{a} מתוך {t} עובדים פעילים", totalSites: "אתרים", totalWorkers: "עובדים", activeWorkers14d: "עובדים פעילים (14 יום)", mostActiveSites: "האתרים הפעילים ביותר השבוע", tasksCount: "{n} משימות", noRecentActivity: "אין פעילות בשבוע האחרון.", activeDefinition: "פעיל = התחבר או השלים משימה ב-14 הימים האחרונים. משימות = הושלמו ב-7 הימים האחרונים.",
   taalUsername: "שם משתמש ב-TA'AL", taalSignInHint: "התחברו עם חשבון העורך שלכם ב-TA'AL.", inviteNoteTaal: "המשתמש מתחבר עם חשבון העורך שלו ב-TA'AL. יש להזין את האימייל של החשבון הזה.", notSignedInYet: "טרם התחבר", userAdded: "המשתמש נוסף",
   appName: "TA'AL Work", signIn: "התחברות", signOut: "התנתקות", email: "אימייל", password: "סיסמה", forgot: "שכחת סיסמה?",
   sendLink: "שלח קישור לאיפוס", linkSent: "אם האימייל קיים, שלחנו קישור.", backToSignIn: "חזרה להתחברות",
@@ -117,6 +119,7 @@ const he: Record<string, string> = {
 };
 
 const ar: Record<string, string> = {
+  navOverview: "نظرة عامة", navSites: "المواقع", sitesIntro: "مواقع TA'AL الخاصة بك، مباشرة من TA'AL.", workersActive: "{a} من {t} عاملًا نشطًا", totalSites: "المواقع", totalWorkers: "العمال", activeWorkers14d: "العمال النشطون (14 يومًا)", mostActiveSites: "أكثر المواقع نشاطًا هذا الأسبوع", tasksCount: "{n} مهام", noRecentActivity: "لا يوجد نشاط في الأسبوع الأخير.", activeDefinition: "نشط = سجّل الدخول أو أكمل مهمة خلال آخر 14 يومًا. المهام = المكتملة خلال آخر 7 أيام.",
   taalUsername: "اسم المستخدم في TA'AL", taalSignInHint: "سجّل الدخول بحساب المحرر في TA'AL.", inviteNoteTaal: "يسجّل الدخول بحساب المحرر في TA'AL. استخدم البريد الإلكتروني لذلك الحساب.", notSignedInYet: "لم يسجّل الدخول بعد", userAdded: "تمت إضافة المستخدم",
   appName: "TA'AL Work", signIn: "تسجيل الدخول", signOut: "تسجيل الخروج", email: "البريد الإلكتروني", password: "كلمة المرور",
   forgot: "هل نسيت كلمة المرور؟", sendLink: "إرسال رابط إعادة التعيين", linkSent: "إذا كان البريد موجودًا، فقد أرسلنا رابطًا.",

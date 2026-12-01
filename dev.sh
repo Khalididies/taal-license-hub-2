@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run the whole app locally with one command:  ./dev.sh
-# First run sets everything up (Python venv, packages, demo data). Ctrl+C stops both servers.
-#   ./dev.sh --reset   wipe the local database and reload the demo data
+# First run sets everything up (Python venv, packages). Ctrl+C stops both servers.
+# All data is live from TA'AL's API; there is no demo or sample data. Needs backend/.env (see backend/.env.example).
 set -euo pipefail
 cd "$(dirname "$0")"
 ROOT=$(pwd)
@@ -24,21 +24,10 @@ if [ ! -f .venv/.installed ] || [ requirements.txt -nt .venv/.installed ]; then
   .venv/bin/pip install -q -r requirements.txt
   touch .venv/.installed
 fi
-if [ "${1:-}" = "--reset" ]; then
-  say "Resetting local database"
-  .venv/bin/python -m app.seed --reset
-elif [ ! -f license_hub.db ]; then
-  say "Loading demo data"
-  .venv/bin/python -m app.seed
+if [ ! -f .env ]; then
+  die "backend/.env is missing. Copy backend/.env.example to backend/.env and fill in TAAL_LOGIN_NAME and TAAL_LOGIN_PASSWORD."
 fi
-if [ -f .env ]; then
-  SIGNIN="sign in with your TA'AL editor username and password"
-else
-  # No TA'AL connection configured: offline demo with sample data and the seeded hub accounts.
-  export TAAL_MODE=sample AUTH_MODE=local
-  say "No backend/.env: OFFLINE DEMO with sample data. Copy backend/.env.example to backend/.env for live TA'AL."
-  SIGNIN="offline demo sign-in: admin@taal.example / DemoPass2026!"
-fi
+.venv/bin/python -m app.taal.check >/dev/null || die "Cannot read live data from TA'AL. Run: cd backend && .venv/bin/python -m app.taal.check"
 
 # --- frontend setup ---
 cd "$ROOT/frontend"
@@ -61,5 +50,5 @@ BACKEND=$!
 (cd "$ROOT/frontend" && exec npm run dev -- --strictPort) &
 FRONTEND=$!
 
-say "Open http://localhost:5173   ($SIGNIN)   Ctrl+C to stop"
+say "Open http://localhost:5173   (sign in with your TA'AL editor username and password)   Ctrl+C to stop"
 while kill -0 $BACKEND 2>/dev/null && kill -0 $FRONTEND 2>/dev/null; do sleep 1; done  # macOS bash 3.2 has no 'wait -n'

@@ -112,6 +112,7 @@ def test_production_refuses_unsafe_settings(monkeypatch):
         check_production_settings()
     assert "ALLOW_DEV_HEADER" in str(err.value)
     monkeypatch.setenv("ALLOW_DEV_HEADER", "false")
+    monkeypatch.setenv("AUTH_MODE", "taal")
     check_production_settings()  # safe now
 
 
@@ -123,18 +124,3 @@ def test_resend_invite_requires_manager(coach, dana, db):
 
 def test_other_org_cannot_see_users(noa):
     assert noa.get("/api/orgs/1/users").status_code == 404
-
-
-def test_create_admin_cli_makes_invite_only_admin(monkeypatch, capsys):
-    import sys
-    from app import create_admin
-    from app.db import SessionLocal
-    from app.models import User
-    from sqlalchemy import select
-    monkeypatch.setattr(sys, "argv", ["x", "boss@example.com", "Boss"])
-    create_admin.main()
-    out = capsys.readouterr().out
-    assert "/set-password?token=" in out
-    with SessionLocal() as db:
-        u = db.scalar(select(User).where(User.email == "boss@example.com"))
-        assert u.role == "platform_admin" and u.password_hash is None

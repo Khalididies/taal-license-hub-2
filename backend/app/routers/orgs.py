@@ -76,7 +76,7 @@ def list_orgs(user: User = Depends(get_current_user), db: Session = Depends(get_
     """Organization switcher: platform admins see all, everyone else sees their own."""
     if user.role == "platform_admin":
         return [org_json(o) for o in db.scalars(select(Organization).order_by(Organization.name))]
-    org = db.get(Organization, user.org_id)
+    org = db.get(Organization, user.org_id) if user.org_id else None
     return [org_json(org)] if org else []
 
 
