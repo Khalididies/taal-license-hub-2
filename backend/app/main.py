@@ -1,0 +1,40 @@
+import os
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.responses import FileResponse, JSONResponse
+
+from . import models  # noqa: F401  (registers the tables)
+from .config import check_production_settings, get_settings
+from .db import Base, engine
+from .routers import auth, commerce, monitoring, orgs, taal
+
+
+def create_app() -> FastAPI:
+    check_production_settings()  # refuses to start with unsafe production settings
+    Base.metadata.create_all(engine)
+
+    app = FastAPI(title="TA'AL License Hub", version="1.0.0")
+    for module in (auth, orgs, commerce, monitoring, taal):
+        app.include_router(module.router)
+
+    @app.get("/health")
+    def health():
+        return {"status": "ok"}
+
+    # Optional: serve the built dashboard from the same address as the API, so there is one site.
+    dist = Path(os.environ.get("FRONTEND_DIST", "")) if os.environ.get("FRONTEND_DIST") else None
+    if dist and (dist / "index.html").exists():
+        @app.get("/{path:path}", include_in_schema=False)
+        def spa(path: str):
+            if path.startswith("api/"):
+                return JSONResponse({"detail": "Not found."}, status_code=404)
+            candidate = (dist / path).resolve()
+            if path and candidate.is_file() and dist.resolve() in candidate.parents:
+                return FileResponse(candidate)
+            return FileResponse(dist / "index.html")
+
+    return app
+
+
+app = create_app()
