@@ -84,6 +84,7 @@ def _check_base_url(url: str) -> None:
         raise TaalUnavailable("TA'AL connection is not configured correctly.")
 
 
+TIMEOUT_SECONDS = 20.0  # staging answers GET /sites in ~6 s (it embeds students, tasks, routes...)
 ACTIVE_DAYS = 14  # a worker who signed in or did a task within this many days counts as active
 
 
@@ -108,7 +109,7 @@ def _login() -> str:
     url = base_url() + "/editor/login"
     try:
         resp = httpx.post(url, json={"name": settings.taal_login_name, "password": settings.taal_login_password},
-                          headers={"Accept": "application/json"}, timeout=8.0)
+                          headers={"Accept": "application/json"}, timeout=TIMEOUT_SECONDS)
     except httpx.HTTPError:
         raise TaalUnavailable("TA'AL data is temporarily unavailable.")
     if resp.status_code in (400, 401, 403):
@@ -152,7 +153,7 @@ def _http_get(path: str, _retry: bool = True):
     url = base_url() + path
     try:
         resp = httpx.get(url, headers={"Authorization": f"Bearer {_current_token()}",
-                                       "Accept": "application/json"}, timeout=8.0)
+                                       "Accept": "application/json"}, timeout=TIMEOUT_SECONDS)
     except httpx.HTTPError:
         raise TaalUnavailable("TA'AL data is temporarily unavailable.")
     if resp.status_code in (401, 403):
@@ -173,7 +174,10 @@ def _http_get(path: str, _retry: bool = True):
 def _rows(data) -> list[dict]:
     """The list from a response that is either a bare list or wrapped in {data: [...]} / {items: [...]}."""
     if isinstance(data, dict):
-        data = data.get("data") or data.get("items") or data.get("results") or []
+        if data and all(isinstance(k, str) and k.isdigit() for k in data):  # live /task-performance: {"0": {...}, "1": ...}
+            data = [data[k] for k in sorted(data, key=int)]
+        else:
+            data = data.get("data") or data.get("items") or data.get("results") or []
     return [r for r in data if isinstance(r, dict)] if isinstance(data, list) else []
 
 
@@ -195,10 +199,22 @@ def build_accounts(sites: list[dict], students: list[dict], performance: list[di
     """Turn TA'AL sites, students and task-performance rows into dashboard accounts (counts and times only)."""
     now = now or datetime.now(timezone.utc)
     cutoff = now - timedelta(days=ACTIVE_DAYS)
-    by_site: dict[str, list[dict]] = {}
+    # Live TA'AL links students and sites both ways with embedded objects (student.sites[].id, site.students[].id);
+    # older examples used student.siteIds. Use all of them. Only ids and lastLoginAt are read from these objects.
+    by_id = {_rid(st): st for st in students if _rid(st)}
+    members: dict[str, dict[str, dict]] = {}
     for st in students:
-        for site_id in st.get("siteIds") or []:
-            by_site.setdefault(str(site_id), []).append(st)
+        refs = list(st.get("siteIds") or []) + [_rid(x) for x in st.get("sites") or [] if isinstance(x, dict)]
+        for site_id in refs:
+            if site_id and _rid(st):
+                members.setdefault(str(site_id), {})[_rid(st)] = st
+    for site in sites:
+        for emb in site.get("students") or []:
+            wid = _rid(emb) if isinstance(emb, dict) else str(emb)
+            if wid:
+                fallback = {"id": wid, "lastLoginAt": emb.get("lastLoginAt")} if isinstance(emb, dict) else {"id": wid}
+                members.setdefault(_rid(site), {}).setdefault(wid, by_id.get(wid, fallback))
+    by_site = {sid: list(m.values()) for sid, m in members.items()}
     perf_by_site: dict[str, list[dict]] = {}
     for p in performance:
         perf_by_site.setdefault(str(p.get("siteId", "")), []).append(p)

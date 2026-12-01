@@ -37,11 +37,16 @@ Sites, students (the workers), coaches, editors, routes, stations, tasks, packs,
 - His `/students` example matches what the connector reads (`siteIds`, `lastLoginAt`, and so on).
 
 ## Security notes for TA'AL
-- **`GET /students` includes a `password` field.** The hub throws it away, but TA'AL should stop returning it to any client.
+- **`GET /students` and the students embedded in `GET /sites` include a `password` field.** The hub throws it away, but TA'AL should stop returning it to any client.
 - The staging logins in Khalid's email (`yazdi`, `jeremy`) share one simple password and travelled by email. Use a dedicated read-only editor account for the hub, with its own strong password, and keep it only in `.env`.
 - The hub only ever sends GET requests (plus the login request). Its account should not be able to change anything.
 
+## Live staging shapes (checked Dec 1 2026)
+- `POST /editor/login` → 201 `{token, user}`.
+- `GET /sites` (~6 s, hence the 20 s timeout) → list; each site embeds `students[]` objects (**including `password`**), plus tasks, routes, etc.
+- `GET /students` → list with `sites[]` objects and `lastLoginAt`; there is **no `siteIds`** field.
+- `GET /task-performance?dateFilter=lastWeek` → an object keyed `"0"`, `"1"`, … rather than a list; rows have `siteId`, `studentId`, `startTime`, `endTime`.
+- `build_accounts` links workers to sites from both directions and reads only ids and `lastLoginAt`.
+
 ## Still open
-1. Example responses for `GET /sites` and `GET /task-performance` (we only have one for `/students`). The code reads `_id`/`id`, `name`/`nameInEnglish`, and for activity `siteId`, `studentId`, `startTime`, `endTime`. If any differ, adjust `build_accounts` in `backend/app/taal/connector.py`.
-2. Whether the login response returns the token as `access_token` (the code also accepts `token`, `accessToken`, `jwt`).
-3. Whether TA'AL can later send SOS events and activity to the hub's integration endpoints (`docs/integration-guide.md`), since the hub has no live view of SOS today.
+1. Whether TA'AL can later send SOS events and activity to the hub's integration endpoints (`docs/integration-guide.md`), since the hub has no live view of SOS today.

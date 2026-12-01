@@ -382,3 +382,34 @@ def test_base_url_trims_swagger_suffix_and_keeps_a_root_url(monkeypatch):
     for configured in ("https://taal.example/api", "https://taal.example/api/", "https://taal.example", " https://taal.example/ "):
         monkeypatch.setenv("TAAL_API_BASE_URL", configured)
         assert connector.base_url() == "https://taal.example"
+
+
+def test_live_taal_shapes_embedded_links_and_index_keyed_performance(admin, monkeypatch):
+    """Shapes seen on live staging (Dec 2026): student.sites[] / site.students[] objects, no siteIds,
+    and /task-performance as {"0": row, "1": row}. Embedded passwords must still never leak."""
+    def handler(url, headers):
+        if url.endswith("/sites"):
+            return httpx.Response(200, json=[
+                {"id": "site-a", "name": "א", "nameInEnglish": "Site A",
+                 "students": [{"id": "s1", "name": "Embedded Name", "password": "EMB-HASH", "lastLoginAt": _recent(1)},
+                              {"id": "s9", "name": "Only Embedded", "lastLoginAt": _recent(2)}]},
+                {"id": "site-b", "name": "Site B", "students": []}])
+        if url.endswith("/students"):
+            return httpx.Response(200, json=[
+                {"id": "s1", "name": "Real Person", "email": "p@x.com", "lastLoginAt": _recent(1), "sites": [{"id": "site-a"}]},
+                {"id": "s2", "name": "Via Student Side", "sites": [{"id": "site-b", "name": "Site B"}]}])
+        if "/task-performance" in url:
+            return httpx.Response(200, json={
+                "0": {"id": "p1", "studentId": "s2", "siteId": "site-b", "startTime": _recent(1), "endTime": _recent(1)},
+                "1": {"id": "p2", "studentId": "s2", "siteId": "site-b", "startTime": _recent(2), "endTime": _recent(2)}})
+        return httpx.Response(404)
+
+    _http_mode(monkeypatch, handler)
+    resp = admin.get("/api/taal/accounts")
+    by_id = {a["id"]: a for a in resp.json()["accounts"]}
+    assert by_id["site-a"]["seats_total"] == 2 and by_id["site-a"]["seats_active"] == 2  # s1 (both sides) + s9 (embedded only)
+    assert by_id["site-b"]["seats_total"] == 1 and by_id["site-b"]["seats_active"] == 1
+    detail = admin.get("/api/taal/accounts/site-b").json()["account"]
+    assert detail["metrics"]["tasks_completed_7d"] == 2
+    for private in ("EMB-HASH", "Embedded Name", "Only Embedded", "Real Person", "p@x.com", "Via Student"):
+        assert private not in resp.text and private not in json.dumps(detail)
