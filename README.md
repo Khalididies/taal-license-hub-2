@@ -37,6 +37,9 @@ cd frontend && npm install && npm run dev   # pages on :5173, forwards /api to :
 ```
 </details>
 
+## Cloud version (GitHub Pages)
+https://siennayazdi.github.io/taal-license-hub-2/ is rebuilt by `.github/workflows/pages.yml` on every push to `main`, after the tests pass. GitHub Pages cannot run the Python backend, so this build (`VITE_TAAL_API` set) runs **in the browser only**: it signs in to TA'AL directly with each person's own editor account, keeps their TA'AL token in the tab's sessionStorage, and computes the same counts as the backend (`frontend/src/static/taal.ts`). TA'AL's API allows this (`Access-Control-Allow-Origin: *`). It points at staging unless the repository variable `TAAL_API_URL` is set. The backend version (`./dev.sh`, Docker) remains the production architecture: it keeps TA'AL tokens and worker records off people's devices.
+
 ## Signing in
 People sign in with their **TA'AL editor username and password**. The hub checks them live against TA'AL (`POST /editor/login`) and never stores the password or TA'AL's token.
 - TA'AL editors with role `ADMIN` become hub platform admins: they see every site.

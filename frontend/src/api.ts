@@ -16,7 +16,19 @@ function messageFrom(body: any, fallback: string): string {
   return fallback;
 }
 
+/** True in the GitHub Pages build: no hub server; the page talks to TA'AL directly (see static/taal.ts). */
+export const STATIC_MODE = Boolean(import.meta.env.VITE_TAAL_API);
+
 export async function api<T = any>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
+  if (STATIC_MODE) {
+    const { staticApi, StaticApiError } = await import("./static/taal");
+    try {
+      return (await staticApi(options.method ?? (options.body !== undefined ? "POST" : "GET"), path, options.body)) as T;
+    } catch (e) {
+      if (e instanceof StaticApiError) throw new ApiError(e.status, e.message);
+      throw e;
+    }
+  }
   let resp: Response;
   try {
     resp = await fetch(path, {

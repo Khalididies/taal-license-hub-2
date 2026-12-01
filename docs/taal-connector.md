@@ -37,7 +37,7 @@ Sites, students (the workers), coaches, editors, routes, stations, tasks, packs,
 
 ## Security notes for TA'AL
 - **`GET /students` and the students embedded in `GET /sites` include a `password` field.** The hub throws it away, but TA'AL should stop returning it to any client.
-- The staging logins in Khalid's email (`yazdi`, `jeremy`) share one simple password and travelled by email. Use a dedicated read-only editor account for the hub, with its own strong password, and keep it only in `.env`.
+- Staging editor logins were shared by email. Rotate them, and use a dedicated read-only editor account for the hub, with its own strong password, and keep it only in `.env`.
 - The hub only ever sends GET requests (plus the login request). Its account should not be able to change anything.
 
 ## Live staging shapes (checked Dec 1 2026)
